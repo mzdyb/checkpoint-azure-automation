@@ -1,0 +1,63 @@
+---
+# One management session: a failure discards everything, so nothing half-done is published.
+- name: Change policy
+  block:
+    - name: Add inline layer {{ request_layer }}
+      check_point.mgmt.cp_mgmt_access_layer:
+        name: "{{ request_layer }}"
+      notify: Policy changed
+
+    - name: Manage access rules
+      check_point.mgmt.cp_mgmt_access_rule:
+        name: "{{ item.name }}"
+        layer: "{{ item.layer }}"
+        position: "{{ item.position | default(omit) }}"
+        source: "{{ item.source | default(omit) }}"
+        destination: "{{ item.destination | default(omit) }}"
+        service: "{{ item.service | default(omit) }}"
+        action: "{{ item.action | default(omit) }}"
+        inline_layer: "{{ item.inline_layer | default(omit) }}"
+        track: "{{ item.track | default(omit) }}"
+        state: "{{ item.state }}"
+      loop: "{{ policy.access_rules }}"
+      loop_control:
+        label: "{{ item.layer }}: {{ item.name }}"
+      notify: Policy changed
+
+    # Publish now, so the install check below sees this run's changes.
+    - name: Verify and publish
+      ansible.builtin.meta: flush_handlers
+
+  rescue:
+    - name: Discard unpublished changes
+      check_point.mgmt.cp_mgmt_discard:
+
+    - name: Stop
+      ansible.builtin.fail:
+        msg: "Failed at '{{ ansible_failed_task.name }}', session discarded: {{ ansible_failed_result.msg | default(ansible_failed_result) }}"
+
+- name: Read last publish
+  check_point.mgmt.cp_mgmt_show_last_published_session:
+  register: manage_policy_published
+
+- name: Read installed policy
+  check_point.mgmt.cp_mgmt_show_gateways_and_servers:
+    details_level: full
+  register: manage_policy_gateways
+
+- name: Install policy {{ policy.package }}
+  check_point.mgmt.cp_mgmt_install_policy:
+    policy_package: "{{ policy.package }}"
+    targets:
+      - "{{ checkpoint.vm_name }}"
+    access: true
+    threat_prevention: false
+  when: manage_policy_install_needed
+
+# The new policy must still let AAP in; a lock-out needs the serial console.
+- name: Check management access through the new policy
+  ansible.builtin.wait_for:
+    host: "{{ ansible_host }}"
+    port: 443
+    timeout: 60
+  when: manage_policy_install_needed

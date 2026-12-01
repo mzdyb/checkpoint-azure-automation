@@ -1,0 +1,25 @@
+---
+- name: Firewall rule requests from ServiceNow
+  hosts: all
+  sources:
+    - name: servicenow
+      ansible.eda.webhook:
+        host: 0.0.0.0
+        port: 5000
+  rules:
+    - name: Run approved request
+      condition: event.payload.approval == "approved" and event.payload.request_id is defined
+      action:
+        run_workflow_template:
+          name: checkpoint-azure - handle firewall rule request
+          organization: Default
+          job_args:
+            extra_vars:
+              ritm_sys_id: "{{ event.payload.ritm_sys_id }}"
+              request_id: "{{ event.payload.request_id }}"
+              request_action: "{{ event.payload.request_action }}"
+              target_request_id: "{{ event.payload.target_request_id }}"
+              rule_source: "{{ event.payload.rule_source }}"
+              rule_destination: "{{ event.payload.rule_destination }}"
+              rule_services: '{{ event.payload.rule_services | join("\n") }}'
+              rule_comment: "{{ event.payload.rule_comment }}"

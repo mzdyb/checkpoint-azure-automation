@@ -1,0 +1,50 @@
+---
+- name: Report rule request result
+  hosts: localhost
+  vars:
+    result: >-
+      {{ rule_request_result | default({'status': 'failed',
+         'message': 'The rule request job ended before it returned a result; see its output in AAP.'}) }}
+    succeeded: "{{ result.status in ['added', 'deleted', 'no_change'] }}"
+    note: |-
+      Automated with Ansible Automation Platform
+      AAP Workflow job: {{ awx_workflow_job_id | default('?') }}
+      {{ result.message }}
+      Result: {{ result.status }}
+  tasks:
+    - name: Find fulfillment task of {{ request_id }}
+      servicenow.itsm.api_info:
+        resource: sc_task
+        sysparm_query: "request_item={{ ritm_sys_id }}^active=true"
+        columns:
+          - sys_id
+          - number
+      register: fulfillment
+
+    - name: Check fulfillment task
+      ansible.builtin.assert:
+        that: fulfillment.record | length == 1
+        fail_msg: "{{ request_id }} has {{ fulfillment.record | length }} open fulfillment tasks, expected one."
+
+    - name: Add result to {{ request_id }}
+      servicenow.itsm.api:
+        resource: sc_req_item
+        action: patch
+        sys_id: "{{ ritm_sys_id }}"
+        data:
+          work_notes: "{{ note }}"
+
+    # The catalog item flow closes the request item when its task closes.
+    - name: Close fulfillment task
+      servicenow.itsm.api:
+        resource: sc_task
+        action: patch
+        sys_id: "{{ fulfillment.record[0].sys_id }}"
+        data:
+          state: "{{ '3' if succeeded else '4' }}"
+          close_notes: "{{ note }}"
+
+    - name: Fail on rejected or failed request
+      when: not succeeded
+      ansible.builtin.fail:
+        msg: "{{ result.message }}"

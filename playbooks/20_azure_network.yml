@@ -1,0 +1,5 @@
+---
+- name: Build Azure network
+  hosts: localhost
+  roles:
+    - azure_network

@@ -1,0 +1,8 @@
+---
+ansible_connection: ansible.netcommon.httpapi
+ansible_network_os: check_point.mgmt.checkpoint
+ansible_httpapi_use_ssl: true
+# A fresh VM serves a self-signed certificate.
+ansible_httpapi_validate_certs: false
+ansible_user: "{{ checkpoint_user }}"
+ansible_password: "{{ checkpoint_password }}"

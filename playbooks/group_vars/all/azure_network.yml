@@ -1,0 +1,84 @@
+---
+azure_network:
+  spokes:
+    - name: vnet-spoke1
+      prefix: 10.20.0.0/16
+      subnet: snet-workload
+      subnet_prefix: 10.20.1.0/24
+      route_table: rt-spoke1-workload
+      nsg: nsg-spoke1-workload
+    - name: vnet-spoke2
+      prefix: 10.30.0.0/16
+      subnet: snet-workload
+      subnet_prefix: 10.30.1.0/24
+      route_table: rt-spoke2-workload
+      nsg: nsg-spoke2-workload
+
+  # Everything that leaves a spoke goes through the firewall's eth1.
+  routes:
+    - route_table: rt-spoke1-workload
+      name: default
+      prefix: 0.0.0.0/0
+    - route_table: rt-spoke1-workload
+      name: to-spoke2
+      prefix: 10.30.0.0/16
+    - route_table: rt-spoke2-workload
+      name: default
+      prefix: 0.0.0.0/0
+    - route_table: rt-spoke2-workload
+      name: to-spoke1
+      prefix: 10.20.0.0/16
+
+  # No spoke-to-spoke peering: traffic between spokes must pass the firewall.
+  peerings:
+    - vnet: vnet-cp-demo
+      remote: vnet-spoke1
+    - vnet: vnet-spoke1
+      remote: vnet-cp-demo
+    - vnet: vnet-cp-demo
+      remote: vnet-spoke2
+    - vnet: vnet-spoke2
+      remote: vnet-cp-demo
+
+  nsgs:
+    # The template's NSG allows everything; this replaces its rules.
+    - name: cpgw01-nsg
+      rules:
+        - name: allow-management
+          priority: 100
+          protocol: Tcp
+          source_address_prefix:
+            - "{{ checkpoint.access.automation }}"
+            - "{{ checkpoint.access.admin }}"
+          destination_port_range:
+            - "22"
+            - "443"
+            - "18190"
+            - "19009"
+          access: Allow
+          direction: Inbound
+
+    # Spokes are not peered with each other, so the default AllowVnetInBound rule does not cover them.
+    - name: nsg-spoke1-workload
+      rules:
+        - name: allow-spokes-inbound
+          priority: 100
+          protocol: "*"
+          source_address_prefix:
+            - 10.20.0.0/16
+            - 10.30.0.0/16
+          destination_port_range: "*"
+          access: Allow
+          direction: Inbound
+
+    - name: nsg-spoke2-workload
+      rules:
+        - name: allow-spokes-inbound
+          priority: 100
+          protocol: "*"
+          source_address_prefix:
+            - 10.20.0.0/16
+            - 10.30.0.0/16
+          destination_port_range: "*"
+          access: Allow
+          direction: Inbound

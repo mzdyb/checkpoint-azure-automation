@@ -1,0 +1,5 @@
+---
+- name: Deploy Check Point standalone VM
+  hosts: localhost
+  roles:
+    - checkpoint_deploy

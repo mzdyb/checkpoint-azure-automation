@@ -1,0 +1,166 @@
+---
+# All checks run before any connection to the management API.
+- name: Check request
+  block:
+    - name: Check request fields
+      ansible.builtin.assert:
+        that:
+          - request_id is match('^RITM[0-9]{7}$')
+          - request_action in ['add', 'delete']
+          - request_action == 'delete' or rule_source | length > 0
+          - request_action == 'delete' or rule_destination | length > 0
+          - request_action == 'delete' or rule_request_services | length > 0
+          - request_action == 'add' or target_request_id is match('^RITM[0-9]{7}$')
+        fail_msg: >-
+          A request needs a request ID (RITM and 7 digits) and an action. An add needs a source, a destination and
+          services; a delete needs the request ID of the rule to delete.
+        quiet: true
+
+    - name: Check addresses
+      ansible.builtin.assert:
+        that: item is ansible.utils.in_any_network(rule_request_scope)
+        fail_msg: "{{ item }} is not an IP address or network inside the spokes ({{ rule_request_scope | join(', ') }})."
+        quiet: true
+      loop: "{{ rule_request_addresses }}"
+      when: request_action == 'add'
+
+    - name: Check services
+      ansible.builtin.assert:
+        that:
+          - item is match('^(tcp|udp)/[0-9]{1,5}$')
+          - item.split('/')[1] | int in range(1, 65536)
+        fail_msg: "{{ item }} must be tcp/<port> or udp/<port>, with a port from 1 to 65535."
+        quiet: true
+      loop: "{{ rule_request_services }}"
+      when: request_action == 'add'
+
+  rescue:
+    - name: Return rejection
+      ansible.builtin.set_stats:
+        data:
+          rule_request_result:
+            status: rejected
+            # A looped check reports one message per wrong entry.
+            message: "{{ ansible_failed_result.results | default([ansible_failed_result]) | selectattr('failed') | map(attribute='msg') | join('\n') }}"
+
+    - name: Stop
+      ansible.builtin.fail:
+        msg: Request rejected, nothing was changed.
+
+- name: Change policy
+  block:
+    - name: Read rules in {{ request_layer }}
+      check_point.mgmt.cp_mgmt_access_rule_facts:
+        name: "{{ request_layer }}"
+        limit: 500
+      register: rule_request_layer
+
+    - name: Add rule
+      when: rule_request_status == 'added'
+      block:
+        - name: Add hosts
+          check_point.mgmt.cp_mgmt_host:
+            name: "ip-{{ item }}"
+            ip_address: "{{ item }}"
+            tags:
+              - created-by-automation
+            # Another object may already use the same address.
+            ignore_warnings: true
+          loop: "{{ rule_request_addresses | reject('search', '/') }}"
+
+        - name: Add networks
+          check_point.mgmt.cp_mgmt_network:
+            name: "ip-{{ item | replace('/', '_') }}"
+            subnet: "{{ item.split('/')[0] }}"
+            mask_length: "{{ item.split('/')[1] }}"
+            tags:
+              - created-by-automation
+            ignore_warnings: true
+          loop: "{{ rule_request_addresses | select('search', '/') }}"
+
+        - name: Add TCP services
+          check_point.mgmt.cp_mgmt_service_tcp:
+            name: "{{ item | replace('/', '-') }}"
+            port: "{{ item.split('/')[1] }}"
+            tags:
+              - created-by-automation
+            ignore_warnings: true
+          loop: "{{ rule_request_services | select('match', 'tcp/') }}"
+
+        - name: Add UDP services
+          check_point.mgmt.cp_mgmt_service_udp:
+            name: "{{ item | replace('/', '-') }}"
+            port: "{{ item.split('/')[1] }}"
+            tags:
+              - created-by-automation
+            ignore_warnings: true
+          loop: "{{ rule_request_services | select('match', 'udp/') }}"
+
+        # Request rules are all Accept, so their order does not matter: new ones always go on top.
+        - name: Add rule {{ request_id }}
+          check_point.mgmt.cp_mgmt_access_rule:
+            layer: "{{ request_layer }}"
+            name: "{{ request_id }}"
+            position: top
+            source:
+              - "ip-{{ rule_source | replace('/', '_') }}"
+            destination:
+              - "ip-{{ rule_destination | replace('/', '_') }}"
+            service: "{{ rule_request_service_objects }}"
+            action: Accept
+            track:
+              type: Log
+            comments: "{{ rule_comment }}"
+
+    - name: Delete rule {{ target_request_id }}
+      check_point.mgmt.cp_mgmt_access_rule:
+        layer: "{{ request_layer }}"
+        name: "{{ target_request_id }}"
+        state: absent
+      when: rule_request_status == 'deleted'
+
+    - name: Install policy
+      when: rule_request_status != 'no_change'
+      block:
+        - name: Verify policy
+          check_point.mgmt.cp_mgmt_verify_policy:
+            policy_package: "{{ policy.package }}"
+
+        - name: Publish
+          check_point.mgmt.cp_mgmt_publish:
+
+        - name: Install policy {{ policy.package }}
+          check_point.mgmt.cp_mgmt_install_policy:
+            policy_package: "{{ policy.package }}"
+            targets:
+              - "{{ checkpoint.vm_name }}"
+            access: true
+            threat_prevention: false
+
+  rescue:
+    - name: Discard unpublished changes
+      check_point.mgmt.cp_mgmt_discard:
+
+    - name: Return failure
+      ansible.builtin.set_stats:
+        data:
+          rule_request_result:
+            status: failed
+            # A looped task reports only "One or more items failed"; the Check Point error is in the failed item.
+            message: "Failed at '{{ ansible_failed_task.name }}', nothing was changed.\n{{ ansible_failed_result.results
+              | default([ansible_failed_result]) | selectattr('failed', 'defined') | selectattr('failed') | map(attribute='msg') | join('\n') }}"
+
+    - name: Stop
+      ansible.builtin.fail:
+        msg: "Failed at '{{ ansible_failed_task.name }}', session discarded."
+
+- name: Return result
+  ansible.builtin.set_stats:
+    data:
+      rule_request_result:
+        status: "{{ rule_request_status }}"
+        message: "{{ rule_request_messages[rule_request_status] }}"
+
+- name: Show result
+  ansible.builtin.debug:
+    msg: "{{ rule_request_messages[rule_request_status].splitlines() }}"

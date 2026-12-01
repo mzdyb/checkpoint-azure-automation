@@ -1,0 +1,15 @@
+---
+- name: Open the management API to AAP
+  hosts: checkpoint
+  vars:
+    ansible_network_os: check_point.gaia.checkpoint
+  roles:
+    - api_access
+
+- name: Trust the admin workstation
+  hosts: checkpoint
+  vars:
+    # Trusted clients live in System Data, so the session that adds and publishes them must log in there.
+    ansible_checkpoint_domain: System Data
+  roles:
+    - trusted_clients

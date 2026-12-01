@@ -1,0 +1,41 @@
+---
+- name: Tear down Check Point demo
+  hosts: localhost
+  tasks:
+    - name: Check resource group name
+      ansible.builtin.assert:
+        that: checkpoint.resource_group == 'rg-cp-demo'
+        fail_msg: Only rg-cp-demo can be torn down.
+        quiet: true
+
+    - name: Read resource group
+      azure.azcollection.azure_rm_resourcegroup_info:
+        name: "{{ checkpoint.resource_group }}"
+      register: rg
+
+    - name: Stop when there is nothing to delete
+      when: rg.resourcegroups | length == 0
+      block:
+        - name: Report missing resource group
+          ansible.builtin.debug:
+            msg: "Resource group {{ checkpoint.resource_group }} does not exist, nothing to delete."
+
+        - name: End teardown
+          ansible.builtin.meta: end_play
+
+    - name: Read DNS zones
+      azure.azcollection.azure_rm_dnszone_info:
+        resource_group: "{{ checkpoint.resource_group }}"
+      register: zones
+
+    - name: Refuse to delete a resource group with a DNS zone
+      ansible.builtin.assert:
+        that: zones.dnszones | length == 0
+        fail_msg: "{{ checkpoint.resource_group }} holds a DNS zone, so it is not the demo resource group. Nothing was deleted."
+        quiet: true
+
+    - name: Delete resource group {{ checkpoint.resource_group }}
+      azure.azcollection.azure_rm_resourcegroup:
+        name: "{{ checkpoint.resource_group }}"
+        state: absent
+        force_delete_nonempty: true

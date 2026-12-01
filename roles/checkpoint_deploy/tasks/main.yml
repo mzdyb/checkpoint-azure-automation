@@ -1,0 +1,88 @@
+---
+- name: Create resource group
+  azure.azcollection.azure_rm_resourcegroup:
+    name: "{{ checkpoint.resource_group }}"
+    location: "{{ checkpoint.location }}"
+    tags: "{{ checkpoint.tags }}"
+
+- name: Read Marketplace terms for {{ checkpoint_deploy_offer ~ '/' ~ checkpoint_deploy_plan }}
+  azure.azcollection.azure_rm_resource_info:
+    url: "{{ checkpoint_deploy_terms_url }}"
+    api_version: "2021-01-01"
+  register: checkpoint_deploy_terms
+
+# ARM refuses a Marketplace image with a plan until the subscription has accepted its terms.
+- name: Accept Marketplace terms for {{ checkpoint_deploy_offer ~ '/' ~ checkpoint_deploy_plan }}
+  azure.azcollection.azure_rm_resource:
+    url: "{{ checkpoint_deploy_terms_url }}"
+    api_version: "2021-01-01"
+    method: PUT
+    body: "{{ checkpoint_deploy_terms.response[0] | combine({'properties': {'accepted': true}}, recursive=true) }}"
+  when: not checkpoint_deploy_terms.response[0].properties.accepted
+
+- name: Read VMs
+  azure.azcollection.azure_rm_virtualmachine_info:
+    resource_group: "{{ checkpoint.resource_group }}"
+  register: checkpoint_deploy_vms
+
+# ARM cannot change customData or the password of an existing VM: a rebuild is teardown + deploy.
+- name: Report existing VM
+  ansible.builtin.debug:
+    msg: "VM {{ checkpoint.vm_name }} exists, nothing to deploy."
+  when: checkpoint.vm_name in checkpoint_deploy_vms.vms | map(attribute='name')
+
+- name: Deploy when the VM is missing
+  when: checkpoint.vm_name not in checkpoint_deploy_vms.vms | map(attribute='name')
+  block:
+    - name: Read hub VNet
+      azure.azcollection.azure_rm_virtualnetwork_info:
+        resource_group: "{{ checkpoint.resource_group }}"
+        name: "{{ checkpoint.hub_vnet.name }}"
+      register: checkpoint_deploy_hub
+
+    - name: Choose VNet mode
+      ansible.builtin.set_fact:
+        checkpoint_deploy_vnet_mode: "{{ 'existing' if checkpoint_deploy_hub.virtualnetworks else 'new' }}"
+
+    - name: Deploy VM
+      block:
+        - name: Deploy template {{ checkpoint.template_commit[:8] }}
+          azure.azcollection.azure_rm_deployment:
+            resource_group: "{{ checkpoint.resource_group }}"
+            name: "{{ checkpoint_deploy_name }}"
+            location: "{{ checkpoint.location }}"
+            template_link: "{{ checkpoint_deploy_template_url }}"
+            parameters: "{{ checkpoint_deploy_arm_parameters }}"
+          # The parameters carry the admin password.
+          no_log: true
+
+      rescue:
+        - name: Read failed deployment operations
+          azure.azcollection.azure_rm_resource_info:
+            url: "{{ checkpoint_deploy_url }}/operations"
+            api_version: "2021-04-01"
+          register: checkpoint_deploy_operations
+
+        - name: Report deployment error
+          ansible.builtin.fail:
+            msg: >-
+              {{ checkpoint_deploy_operations.response | selectattr('properties.provisioningState', 'equalto', 'Failed')
+                 | map(attribute='properties.statusMessage') | list }}
+
+# Also on an existing VM: a rerun after an interrupted first boot must wait too.
+- name: Read public IP
+  azure.azcollection.azure_rm_publicipaddress_info:
+    resource_group: "{{ checkpoint.resource_group }}"
+    name: "{{ checkpoint.vm_name }}"
+  register: checkpoint_deploy_pip
+
+# SmartConsole port of the management server; the first-time configuration and its reboot take about an hour.
+- name: Wait for the management server
+  ansible.builtin.wait_for:
+    host: "{{ checkpoint_deploy_pip.publicipaddresses[0].ip_address }}"
+    port: 19009
+    timeout: 5400
+
+- name: Report management server
+  ansible.builtin.debug:
+    msg: "{{ checkpoint.vm_name }} is up at {{ checkpoint_deploy_pip.publicipaddresses[0].ip_address }}."

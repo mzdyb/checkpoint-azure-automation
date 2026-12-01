@@ -1,0 +1,9 @@
+---
+plugin: azure.azcollection.azure_rm
+auth_source: auto
+plain_host_names: true
+
+# All resource groups are scanned: an explicit filter on rg-cp-demo fails the
+# sync when the group does not exist yet (empty subscription).
+conditional_groups:
+  checkpoint: resource_group == 'rg-cp-demo' and name == 'cpgw01'

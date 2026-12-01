@@ -1,0 +1,9 @@
+---
+- name: Wait for the management API after the restart
+  check_point.gaia.cp_gaia_run_script:
+    script: . /etc/profile.d/CP.sh; api status
+  register: api_access_status
+  until: "'API readiness test SUCCESSFUL' in (api_access_status.run_script.tasks[0]['task-details'][0].output | default('') | b64decode)"
+  retries: 20
+  delay: 15
+  changed_when: false

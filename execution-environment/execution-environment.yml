@@ -1,0 +1,37 @@
+---
+version: 3
+
+options:
+  package_manager_path: /usr/bin/microdnf
+
+images:
+  base_image:
+    name: registry.redhat.io/ansible-automation-platform-27/ee-minimal-rhel9:2.16-1793353171
+
+additional_build_steps:
+  prepend_galaxy:
+    - ENV ANSIBLE_GALAXY_SERVER_LIST=certified_content,galaxy
+    - ENV ANSIBLE_GALAXY_SERVER_CERTIFIED_CONTENT_URL=https://console.redhat.com/api/automation-hub/content/published/
+    - ENV ANSIBLE_GALAXY_SERVER_CERTIFIED_CONTENT_AUTH_URL=https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/token
+    # pass with: --build-arg ANSIBLE_GALAXY_SERVER_CERTIFIED_CONTENT_TOKEN="$(cat ~/.config/redhat/hub-token)"
+    - ARG ANSIBLE_GALAXY_SERVER_CERTIFIED_CONTENT_TOKEN
+    - ENV ANSIBLE_GALAXY_SERVER_GALAXY_URL=https://galaxy.ansible.com/
+
+dependencies:
+  galaxy:
+    collections:
+      - name: ansible.netcommon
+        version: 8.8.0
+      - name: ansible.utils
+        version: 6.1.1
+      - name: azure.azcollection
+        version: 4.2.0
+      - name: check_point.gaia
+        version: 8.0.0
+      - name: check_point.mgmt
+        version: 7.0.1
+      - name: servicenow.itsm
+        version: 2.17.0
+
+  python_interpreter:
+    python_path: /usr/bin/python3.12

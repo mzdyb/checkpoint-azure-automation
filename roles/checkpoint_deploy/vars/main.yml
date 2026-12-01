@@ -1,0 +1,73 @@
+---
+checkpoint_deploy_template_base: "https://raw.githubusercontent.com/CheckPointSW/CloudGuardIaaS/{{ checkpoint.template_commit }}/azure/templates/"
+checkpoint_deploy_template_url: "{{ checkpoint_deploy_template_base }}marketplace-single/mainTemplate.json"
+# Fixed: the public IP DNS label is derived from the deployment name.
+checkpoint_deploy_name: "{{ checkpoint.vm_name }}"
+checkpoint_deploy_subscription_url: "/subscriptions/{{ lookup('ansible.builtin.env', 'AZURE_SUBSCRIPTION_ID') }}"
+checkpoint_deploy_rg_url: "{{ checkpoint_deploy_subscription_url }}/resourcegroups/{{ checkpoint.resource_group }}"
+checkpoint_deploy_url: "{{ checkpoint_deploy_rg_url }}/providers/Microsoft.Resources/deployments/{{ checkpoint_deploy_name }}"
+# Same image plan as the template picks for a standalone BYOL VM.
+checkpoint_deploy_offer: "check-point-cg-{{ checkpoint.version | lower | replace('.', '') }}"
+checkpoint_deploy_plan: "mgmt-byol{{ '-gen2' if checkpoint.hyperv_generation == 'V2' else '' }}"
+checkpoint_deploy_terms_url: >-
+  {{ checkpoint_deploy_subscription_url }}/providers/Microsoft.MarketplaceOrdering/offerTypes/virtualmachine/publishers/checkpoint/offers/{{
+  checkpoint_deploy_offer }}/plans/{{ checkpoint_deploy_plan }}/agreements/current
+checkpoint_deploy_resource_tags:
+  Microsoft.Compute/virtualMachines: "{{ checkpoint.tags }}"
+  Microsoft.Network/networkInterfaces: "{{ checkpoint.tags }}"
+  Microsoft.Network/publicIPAddresses: "{{ checkpoint.tags }}"
+
+checkpoint_deploy_arm_parameters:
+  location:
+    value: "{{ checkpoint.location }}"
+  cloudGuardVersion:
+    value: "{{ checkpoint.version }} - Bring Your Own License"
+  installationType:
+    value: standalone
+  vmName:
+    value: "{{ checkpoint.vm_name }}"
+  vmSize:
+    value: "{{ checkpoint.vm_size }}"
+  hyperVGeneration:
+    value: "{{ checkpoint.hyperv_generation }}"
+  authenticationType:
+    value: password
+  adminPassword:
+    value: "{{ checkpoint_password }}"
+  # Only a gateway uses SIC; the template still requires a value.
+  sicKey:
+    value: notused
+  vnetNewOrExisting:
+    value: "{{ checkpoint_deploy_vnet_mode }}"
+  virtualNetworkExistingRGName:
+    value: "{{ checkpoint.resource_group }}"
+  virtualNetworkName:
+    value: "{{ checkpoint.hub_vnet.name }}"
+  virtualNetworkAddressPrefix:
+    value: "{{ checkpoint.hub_vnet.prefix }}"
+  Subnet1Name:
+    value: "{{ checkpoint.frontend_subnet.name }}"
+  Subnet1Prefix:
+    value: "{{ checkpoint.frontend_subnet.prefix }}"
+  Subnet1StartAddress:
+    value: "{{ checkpoint.frontend_subnet.firewall_ip }}"
+  Subnet2Name:
+    value: "{{ checkpoint.backend_subnet.name }}"
+  Subnet2Prefix:
+    value: "{{ checkpoint.backend_subnet.prefix }}"
+  Subnet2StartAddress:
+    value: "{{ checkpoint.backend_subnet.firewall_ip }}"
+  NewNsgName:
+    value: "{{ checkpoint.nsg }}"
+  managementGUIClientNetwork:
+    value: "{{ checkpoint.access.automation }}/32"
+  # "yes" adds a role assignment, which needs Owner rights.
+  customMetrics:
+    value: "no"
+  storageAccountDeployMode:
+    value: Managed
+  tagsByResource:
+    value: "{{ checkpoint_deploy_resource_tags }}"
+  # Nested templates must come from the same pinned commit.
+  _artifactsLocation:
+    value: "{{ checkpoint_deploy_template_base }}"

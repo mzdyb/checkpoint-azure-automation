@@ -1,0 +1,5 @@
+---
+- name: Handle firewall rule request
+  hosts: checkpoint
+  roles:
+    - rule_request

@@ -1,0 +1,23 @@
+---
+# The rulebook sends one service per line.
+rule_request_services: "{{ rule_services.splitlines() | map('trim') | select | list }}"
+rule_request_addresses: "{{ [rule_source, rule_destination] | unique }}"
+rule_request_scope: "{{ azure_network.spokes | map(attribute='prefix') | list }}"
+
+# Objects are named after their value: ip-10.20.1.5, ip-10.20.1.0_24, tcp-8443.
+rule_request_service_objects: "{{ rule_request_services | map('replace', '/', '-') }}"
+
+rule_request_existing: "{{ rule_request_layer.ansible_facts['access-rulebase'].rulebase | map(attribute='name') | list }}"
+rule_request_status: >-
+  {{ 'added' if request_action == 'add' and request_id not in rule_request_existing
+     else 'deleted' if request_action == 'delete' and target_request_id in rule_request_existing
+     else 'no_change' }}
+rule_request_messages:
+  added: |-
+    Source: {{ rule_source }}
+    Destination: {{ rule_destination }}
+    Services: {{ rule_request_services | join(', ') }}
+  deleted: "Rule {{ target_request_id }} deleted from {{ request_layer }}."
+  no_change: >-
+    {{ 'Rule ' ~ request_id ~ ' already exists' if request_action == 'add' else 'Rule ' ~ target_request_id ~ ' does not exist' }}
+    in {{ request_layer }}; nothing changed.

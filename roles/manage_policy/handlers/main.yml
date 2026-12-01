@@ -1,0 +1,9 @@
+---
+- name: Verify policy
+  check_point.mgmt.cp_mgmt_verify_policy:
+    policy_package: "{{ policy.package }}"
+  listen: Policy changed
+
+- name: Publish
+  check_point.mgmt.cp_mgmt_publish:
+  listen: Policy changed

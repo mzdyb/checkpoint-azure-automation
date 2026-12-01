@@ -1,0 +1,5 @@
+---
+- name: Manage firewall objects
+  hosts: checkpoint
+  roles:
+    - manage_objects

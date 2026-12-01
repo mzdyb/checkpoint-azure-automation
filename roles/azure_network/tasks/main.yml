@@ -1,0 +1,67 @@
+---
+- name: Manage NSGs
+  azure.azcollection.azure_rm_securitygroup:
+    resource_group: "{{ checkpoint.resource_group }}"
+    name: "{{ item.name }}"
+    tags: "{{ checkpoint.tags }}"
+    purge_rules: true
+    rules: "{{ item.rules }}"
+  loop: "{{ azure_network.nsgs }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Create route tables
+  azure.azcollection.azure_rm_routetable:
+    resource_group: "{{ checkpoint.resource_group }}"
+    name: "{{ item.route_table }}"
+    tags: "{{ checkpoint.tags }}"
+  loop: "{{ azure_network.spokes }}"
+  loop_control:
+    label: "{{ item.route_table }}"
+
+- name: Route through the firewall
+  azure.azcollection.azure_rm_route:
+    resource_group: "{{ checkpoint.resource_group }}"
+    route_table_name: "{{ item.route_table }}"
+    name: "{{ item.name }}"
+    address_prefix: "{{ item.prefix }}"
+    next_hop_type: virtual_appliance
+    next_hop_ip_address: "{{ checkpoint.backend_subnet.firewall_ip }}"
+  loop: "{{ azure_network.routes }}"
+  loop_control:
+    label: "{{ item.route_table }} {{ item.name }}"
+
+- name: Create spoke VNets
+  azure.azcollection.azure_rm_virtualnetwork:
+    resource_group: "{{ checkpoint.resource_group }}"
+    name: "{{ item.name }}"
+    address_prefixes_cidr:
+      - "{{ item.prefix }}"
+    tags: "{{ checkpoint.tags }}"
+  loop: "{{ azure_network.spokes }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Create workload subnets
+  azure.azcollection.azure_rm_subnet:
+    resource_group: "{{ checkpoint.resource_group }}"
+    virtual_network_name: "{{ item.name }}"
+    name: "{{ item.subnet }}"
+    address_prefix_cidr: "{{ item.subnet_prefix }}"
+    route_table: "{{ item.route_table }}"
+    security_group: "{{ item.nsg }}"
+  loop: "{{ azure_network.spokes }}"
+  loop_control:
+    label: "{{ item.name }}/{{ item.subnet }}"
+
+- name: Peer hub and spokes
+  azure.azcollection.azure_rm_virtualnetworkpeering:
+    resource_group: "{{ checkpoint.resource_group }}"
+    virtual_network: "{{ item.vnet }}"
+    name: "{{ item.vnet }}-to-{{ item.remote }}"
+    remote_virtual_network: "{{ item.remote }}"
+    allow_virtual_network_access: true
+    allow_forwarded_traffic: true
+  loop: "{{ azure_network.peerings }}"
+  loop_control:
+    label: "{{ item.vnet }} -> {{ item.remote }}"

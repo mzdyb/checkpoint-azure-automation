@@ -1,0 +1,16 @@
+---
+# After an API restart, "api status" reports ready minutes before sessions stop getting HTTP 401.
+- name: Wait until the management API accepts sessions
+  check_point.mgmt.cp_mgmt_trusted_client_facts:
+  register: trusted_clients_list
+  until: trusted_clients_list is succeeded
+  retries: 20
+  delay: 15
+
+# The deployment already trusts the automation address.
+- name: Trust the admin workstation
+  check_point.mgmt.cp_mgmt_trusted_client:
+    name: admin-workstation
+    type: ipv4 address
+    ipv4_address: "{{ checkpoint.access.admin }}"
+  notify: Publish

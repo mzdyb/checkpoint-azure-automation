@@ -1,0 +1,24 @@
+---
+- name: Set hostname
+  check_point.gaia.cp_gaia_hostname:
+    name: "{{ checkpoint.vm_name }}"
+
+- name: Set DNS server
+  check_point.gaia.cp_gaia_dns:
+    primary: "{{ checkpoint.gaia.dns_server }}"
+
+- name: Set NTP servers
+  check_point.gaia.cp_gaia_ntp:
+    enabled: true
+    servers: "{{ checkpoint.gaia.ntp_servers }}"
+
+- name: Route spokes through the backend subnet
+  check_point.gaia.cp_gaia_static_route:
+    address: "{{ item.address }}"
+    mask_length: "{{ item.mask_length }}"
+    type: gateway
+    next_hop:
+      - gateway: "{{ checkpoint.backend_subnet.azure_gateway }}"
+  loop: "{{ checkpoint.gaia.static_routes }}"
+  loop_control:
+    label: "{{ item.address }}/{{ item.mask_length }}"

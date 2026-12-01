@@ -1,0 +1,56 @@
+---
+checkpoint:
+  resource_group: rg-cp-demo
+  location: westeurope
+  tags:
+    purpose: demo
+    owner: network-automation
+    created_by: ansible
+
+  vm_name: cpgw01
+  vm_size: Standard_D4ds_v5
+  version: R82.20
+  hyperv_generation: V1
+  # CheckPointSW/CloudGuardIaaS commit of the official ARM template
+  template_commit: 28d8c471be28368dbbc11776d78e69abdbbaea65
+
+  hub_vnet:
+    name: vnet-cp-demo
+    prefix: 172.16.0.0/16
+  frontend_subnet:
+    name: snet-frontend
+    prefix: 172.16.0.0/24
+    firewall_ip: 172.16.0.4
+  backend_subnet:
+    name: snet-backend
+    prefix: 172.16.1.0/24
+    firewall_ip: 172.16.1.4
+    # Azure's router for the subnet: the first usable address
+    azure_gateway: 172.16.1.1
+  nsg: cpgw01-nsg
+
+  # Who may reach SSH, the APIs and SmartConsole on the VM.
+  # The IPs come from the AAP credential "checkpoint-azure access ips", so they stay out of Git.
+  access:
+    automation: "{{ access_automation_ip }}"
+    admin: "{{ access_admin_ip }}"
+    # The image default, management server only, refuses API calls from AAP.
+    api_accepted_from: all ip addresses that can be used for gui clients
+
+  gaia:
+    # Azure's DNS
+    dns_server: 168.63.129.16
+    ntp_servers:
+      # Without a version the Gaia API fails with "'NTPServerPool' object has no attribute 'version'".
+      - address: ntp.checkpoint.com
+        type: server
+        version: 4
+      - address: ntp2.checkpoint.com
+        type: server
+        version: 4
+    # Spoke traffic leaves through eth1, so the spokes are reached through the backend subnet's Azure router.
+    static_routes:
+      - address: 10.20.0.0
+        mask_length: 16
+      - address: 10.30.0.0
+        mask_length: 16

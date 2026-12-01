@@ -1,0 +1,7 @@
+---
+- name: Configure Gaia settings
+  hosts: checkpoint
+  vars:
+    ansible_network_os: check_point.gaia.checkpoint
+  roles:
+    - gaia_settings

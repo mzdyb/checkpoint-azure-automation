@@ -1,0 +1,31 @@
+---
+objects:
+  networks:
+    - name: net-spoke1
+      subnet: 10.20.0.0
+      mask_length: 16
+      state: present
+    - name: net-spoke2
+      subnet: 10.30.0.0
+      mask_length: 16
+      state: present
+
+  hosts:
+    - name: aap-automation
+      ip_address: "{{ checkpoint.access.automation }}"
+      state: present
+    - name: admin-workstation
+      ip_address: "{{ checkpoint.access.admin }}"
+      state: present
+
+  groups:
+    - name: grp-management
+      members:
+        - aap-automation
+        - admin-workstation
+      state: present
+    - name: grp-spokes
+      members:
+        - net-spoke1
+        - net-spoke2
+      state: present
