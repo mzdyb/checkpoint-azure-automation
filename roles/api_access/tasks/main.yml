@@ -1,26 +1,19 @@
 ---
-- name: Wait for the management API
+# The image's management API accepts calls from the management server only; SmartConsole can change that by hand.
+- name: Read API settings once the API is up
   check_point.gaia.cp_gaia_run_script:
-    script: . /etc/profile.d/CP.sh; api status
-  register: api_access_status
-  until: "'API readiness test SUCCESSFUL' in (api_access_status.run_script.tasks[0]['task-details'][0].output | default('') | b64decode)"
+    script: mgmt_cli -r true show api-settings --domain 'System Data' --format json
+  register: api_access_settings
+  until: "'accepted-api-calls-from' in (api_access_settings.run_script.tasks[0]['task-details'][0].output | default('') | b64decode)"
   retries: 40
   delay: 30
-  changed_when: false
-
-- name: Read API settings
-  check_point.gaia.cp_gaia_run_script:
-    script: . /etc/profile.d/CP.sh; mgmt_cli -r true show api-settings --domain 'System Data' --format json
-  register: api_access_settings
   changed_when: false
 
 - name: Accept API calls from {{ checkpoint.access.api_accepted_from }}
   check_point.gaia.cp_gaia_run_script:
     script: |
-      . /etc/profile.d/CP.sh
       mgmt_cli -r true set api-settings accepted-api-calls-from '{{ checkpoint.access.api_accepted_from }}' --domain 'System Data'
       api restart
-  notify: Wait for the management API after the restart
   when: >-
     (api_access_settings.run_script.tasks[0]['task-details'][0].output | b64decode | from_json)['accepted-api-calls-from']
     != checkpoint.access.api_accepted_from

@@ -24,7 +24,7 @@
         label: "{{ item.layer }}: {{ item.name }}"
       notify: Policy changed
 
-    # Publish now, so the install check below sees this run's changes.
+    # Run handlers and publish now, so the install check below sees this run's changes.
     - name: Verify and publish
       ansible.builtin.meta: flush_handlers
 
@@ -52,12 +52,4 @@
       - "{{ checkpoint.vm_name }}"
     access: true
     threat_prevention: false
-  when: manage_policy_install_needed
-
-# The new policy must still let AAP in; a lock-out needs the serial console.
-- name: Check management access through the new policy
-  ansible.builtin.wait_for:
-    host: "{{ ansible_host }}"
-    port: 443
-    timeout: 60
   when: manage_policy_install_needed

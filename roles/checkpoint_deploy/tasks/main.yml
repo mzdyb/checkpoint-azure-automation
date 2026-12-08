@@ -25,12 +25,6 @@
     resource_group: "{{ checkpoint.resource_group }}"
   register: checkpoint_deploy_vms
 
-# ARM cannot change customData or the password of an existing VM: a rebuild is teardown + deploy.
-- name: Report existing VM
-  ansible.builtin.debug:
-    msg: "VM {{ checkpoint.vm_name }} exists, nothing to deploy."
-  when: checkpoint.vm_name in checkpoint_deploy_vms.vms | map(attribute='name')
-
 - name: Deploy when the VM is missing
   when: checkpoint.vm_name not in checkpoint_deploy_vms.vms | map(attribute='name')
   block:
@@ -53,7 +47,6 @@
             location: "{{ checkpoint.location }}"
             template_link: "{{ checkpoint_deploy_template_url }}"
             parameters: "{{ checkpoint_deploy_arm_parameters }}"
-          # The parameters carry the admin password.
           no_log: true
 
       rescue:
@@ -69,7 +62,6 @@
               {{ checkpoint_deploy_operations.response | selectattr('properties.provisioningState', 'equalto', 'Failed')
                  | map(attribute='properties.statusMessage') | list }}
 
-# Also on an existing VM: a rerun after an interrupted first boot must wait too.
 - name: Read public IP
   azure.azcollection.azure_rm_publicipaddress_info:
     resource_group: "{{ checkpoint.resource_group }}"

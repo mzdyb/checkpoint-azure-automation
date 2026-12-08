@@ -25,7 +25,6 @@ checkpoint:
     name: snet-backend
     prefix: 172.16.1.0/24
     firewall_ip: 172.16.1.4
-    # Azure's router for the subnet: the first usable address
     azure_gateway: 172.16.1.1
   nsg: cpgw01-nsg
 
@@ -41,14 +40,12 @@ checkpoint:
     # Azure's DNS
     dns_server: 168.63.129.16
     ntp_servers:
-      # Without a version the Gaia API fails with "'NTPServerPool' object has no attribute 'version'".
       - address: ntp.checkpoint.com
         type: server
         version: 4
       - address: ntp2.checkpoint.com
         type: server
         version: 4
-    # Spoke traffic leaves through eth1, so the spokes are reached through the backend subnet's Azure router.
     static_routes:
       - address: 10.20.0.0
         mask_length: 16

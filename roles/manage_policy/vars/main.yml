@@ -2,7 +2,7 @@
 manage_policy_gateway_policy: >-
   {{ (manage_policy_gateways['show-gateways-and-servers'].objects
       | selectattr('name', 'equalto', checkpoint.vm_name) | first).policy }}
-# Objects are published by their own job, so anything published after the last install is still waiting for one.
+
 manage_policy_install_needed: >-
   {{ not manage_policy_gateway_policy['access-policy-installed'] | default(false)
      or manage_policy_published['show-last-published-session']['publish-time'].posix

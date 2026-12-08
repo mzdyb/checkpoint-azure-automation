@@ -64,7 +64,6 @@
             ip_address: "{{ item }}"
             tags:
               - created-by-automation
-            # Another object may already use the same address.
             ignore_warnings: true
           loop: "{{ rule_request_addresses | reject('search', '/') }}"
 
@@ -96,7 +95,6 @@
             ignore_warnings: true
           loop: "{{ rule_request_services | select('match', 'udp/') }}"
 
-        # Request rules are all Accept, so their order does not matter: new ones always go on top.
         - name: Add rule {{ request_id }}
           check_point.mgmt.cp_mgmt_access_rule:
             layer: "{{ request_layer }}"
