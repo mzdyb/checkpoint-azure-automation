@@ -4,11 +4,7 @@ request_layer: automated-requests
 
 policy:
   package: Standard
-
-  # Keep the list in position order: a rule inserted at 2 moves the rules below it down by one, so bump their
-  # positions too. Delete a rule by changing its state to absent.
   access_rules:
-    # Keeps AAP and SmartConsole in after every install.
     - name: Management access
       layer: Network
       position: 1
@@ -26,7 +22,6 @@ policy:
         type: Log
       state: present
 
-    # No track: an Apply Layer rule does not keep one, so setting it reports a change on every run.
     - name: Spoke to spoke
       layer: Network
       position: 2
@@ -40,7 +35,6 @@ policy:
       inline_layer: "{{ request_layer }}"
       state: present
 
-    # Both layers are created with a cleanup rule; only its logging is set here.
     - name: Cleanup rule
       layer: Network
       action: Drop

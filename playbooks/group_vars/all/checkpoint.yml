@@ -28,12 +28,9 @@ checkpoint:
     azure_gateway: 172.16.1.1
   nsg: cpgw01-nsg
 
-  # Who may reach SSH, the APIs and SmartConsole on the VM.
-  # The IPs come from the AAP credential "checkpoint-azure access ips", so they stay out of Git.
   access:
     automation: "{{ access_automation_ip }}"
     admin: "{{ access_admin_ip }}"
-    # The image default, management server only, refuses API calls from AAP.
     api_accepted_from: all ip addresses that can be used for gui clients
 
   gaia:

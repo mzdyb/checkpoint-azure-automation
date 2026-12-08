@@ -14,7 +14,6 @@ azure_network:
       route_table: rt-spoke2-workload
       nsg: nsg-spoke2-workload
 
-  # Everything that leaves a spoke goes through the firewall's eth1.
   routes:
     - route_table: rt-spoke1-workload
       name: default
@@ -29,7 +28,6 @@ azure_network:
       name: to-spoke1
       prefix: 10.20.0.0/16
 
-  # No spoke-to-spoke peering: traffic between spokes must pass the firewall.
   peerings:
     - vnet: vnet-cp-demo
       remote: vnet-spoke1
@@ -41,7 +39,6 @@ azure_network:
       remote: vnet-cp-demo
 
   nsgs:
-    # The template's NSG allows everything; this replaces its rules.
     - name: cpgw01-nsg
       rules:
         - name: allow-management
@@ -58,7 +55,6 @@ azure_network:
           access: Allow
           direction: Inbound
 
-    # Spokes are not peered with each other, so the default AllowVnetInBound rule does not cover them.
     - name: nsg-spoke1-workload
       rules:
         - name: allow-spokes-inbound
