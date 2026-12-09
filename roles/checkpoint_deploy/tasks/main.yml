@@ -5,14 +5,14 @@
     location: "{{ checkpoint.location }}"
     tags: "{{ checkpoint.tags }}"
 
-- name: Read Marketplace terms for {{ checkpoint_deploy_offer ~ '/' ~ checkpoint_deploy_plan }}
+- name: Read Marketplace terms for {{ checkpoint_deploy_offer }}
   azure.azcollection.azure_rm_resource_info:
     url: "{{ checkpoint_deploy_terms_url }}"
     api_version: "2021-01-01"
   register: checkpoint_deploy_terms
 
 # ARM refuses a Marketplace image with a plan until the subscription has accepted its terms.
-- name: Accept Marketplace terms for {{ checkpoint_deploy_offer ~ '/' ~ checkpoint_deploy_plan }}
+- name: Accept Marketplace terms for {{ checkpoint_deploy_offer }}
   azure.azcollection.azure_rm_resource:
     url: "{{ checkpoint_deploy_terms_url }}"
     api_version: "2021-01-01"
@@ -43,9 +43,9 @@
         - name: Deploy template {{ checkpoint.template_commit[:8] }}
           azure.azcollection.azure_rm_deployment:
             resource_group: "{{ checkpoint.resource_group }}"
-            name: "{{ checkpoint_deploy_name }}"
+            name: "{{ checkpoint.vm_name }}"
             location: "{{ checkpoint.location }}"
-            template_link: "{{ checkpoint_deploy_template_url }}"
+            template_link: "{{ checkpoint_deploy_template_base }}marketplace-single/mainTemplate.json"
             parameters: "{{ checkpoint_deploy_arm_parameters }}"
           no_log: true
 

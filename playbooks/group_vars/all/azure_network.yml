@@ -18,15 +18,9 @@ azure_network:
     - route_table: rt-spoke1-workload
       name: default
       prefix: 0.0.0.0/0
-    - route_table: rt-spoke1-workload
-      name: to-spoke2
-      prefix: 10.30.0.0/16
     - route_table: rt-spoke2-workload
       name: default
       prefix: 0.0.0.0/0
-    - route_table: rt-spoke2-workload
-      name: to-spoke1
-      prefix: 10.20.0.0/16
 
   peerings:
     - vnet: vnet-cp-demo
