@@ -25,42 +25,30 @@
     resource_group: "{{ checkpoint.resource_group }}"
   register: checkpoint_deploy_vms
 
-- name: Deploy when the VM is missing
+- name: Deploy VM when it is missing
   when: checkpoint.vm_name not in checkpoint_deploy_vms.vms | map(attribute='name')
   block:
-    - name: Read hub VNet
-      azure.azcollection.azure_rm_virtualnetwork_info:
+    - name: Deploy template {{ checkpoint.template_commit[:8] }}
+      azure.azcollection.azure_rm_deployment:
         resource_group: "{{ checkpoint.resource_group }}"
-        name: "{{ checkpoint.hub_vnet.name }}"
-      register: checkpoint_deploy_hub
+        name: "{{ checkpoint.vm_name }}"
+        location: "{{ checkpoint.location }}"
+        template_link: "{{ checkpoint_deploy_template_base }}marketplace-single/mainTemplate.json"
+        parameters: "{{ checkpoint_deploy_arm_parameters }}"
+      no_log: true
 
-    - name: Choose VNet mode
-      ansible.builtin.set_fact:
-        checkpoint_deploy_vnet_mode: "{{ 'existing' if checkpoint_deploy_hub.virtualnetworks else 'new' }}"
+  rescue:
+    - name: Read failed deployment operations
+      azure.azcollection.azure_rm_resource_info:
+        url: "{{ checkpoint_deploy_url }}/operations"
+        api_version: "2021-04-01"
+      register: checkpoint_deploy_operations
 
-    - name: Deploy VM
-      block:
-        - name: Deploy template {{ checkpoint.template_commit[:8] }}
-          azure.azcollection.azure_rm_deployment:
-            resource_group: "{{ checkpoint.resource_group }}"
-            name: "{{ checkpoint.vm_name }}"
-            location: "{{ checkpoint.location }}"
-            template_link: "{{ checkpoint_deploy_template_base }}marketplace-single/mainTemplate.json"
-            parameters: "{{ checkpoint_deploy_arm_parameters }}"
-          no_log: true
-
-      rescue:
-        - name: Read failed deployment operations
-          azure.azcollection.azure_rm_resource_info:
-            url: "{{ checkpoint_deploy_url }}/operations"
-            api_version: "2021-04-01"
-          register: checkpoint_deploy_operations
-
-        - name: Report deployment error
-          ansible.builtin.fail:
-            msg: >-
-              {{ checkpoint_deploy_operations.response | selectattr('properties.provisioningState', 'equalto', 'Failed')
-                 | map(attribute='properties.statusMessage') | list }}
+    - name: Report deployment error
+      ansible.builtin.fail:
+        msg: >-
+          {{ checkpoint_deploy_operations.response | selectattr('properties.provisioningState', 'equalto', 'Failed')
+             | map(attribute='properties.statusMessage') | list }}
 
 - name: Read public IP
   azure.azcollection.azure_rm_publicipaddress_info:

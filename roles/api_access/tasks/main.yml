@@ -1,5 +1,5 @@
 ---
-# By default firewall image accepts API calls from the management server only. Accept API calls from the IP address of the automation host to allow Ansible to manage the firewall.
+# By default the firewall image accepts API calls from the management server only. Allow every trusted GUI client which includes the Ansible automation host.
 - name: Read API settings once the API is up
   check_point.gaia.cp_gaia_run_script:
     script: mgmt_cli -r true show api-settings --domain 'System Data' --format json

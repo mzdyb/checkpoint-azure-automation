@@ -20,8 +20,6 @@ checkpoint_deploy_arm_parameters:
     value: "{{ checkpoint_password }}"
   sicKey:
     value: notused
-  vnetNewOrExisting:
-    value: "{{ checkpoint_deploy_vnet_mode }}"
   virtualNetworkName:
     value: "{{ checkpoint.hub_vnet.name }}"
   virtualNetworkAddressPrefix:

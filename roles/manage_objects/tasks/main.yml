@@ -4,8 +4,8 @@
     - name: Manage network objects
       check_point.mgmt.cp_mgmt_network:
         name: "{{ item.name }}"
-        subnet: "{{ item.subnet | default(omit) }}"
-        mask_length: "{{ item.mask_length | default(omit) }}"
+        subnet: "{{ item.subnet }}"
+        mask_length: "{{ item.mask_length }}"
         state: "{{ item.state }}"
       loop: "{{ objects.networks }}"
       notify: Publish objects
@@ -13,7 +13,7 @@
     - name: Manage host objects
       check_point.mgmt.cp_mgmt_host:
         name: "{{ item.name }}"
-        ip_address: "{{ item.ip_address | default(omit) }}"
+        ip_address: "{{ item.ip_address }}"
         state: "{{ item.state }}"
       loop: "{{ objects.hosts }}"
       notify: Publish objects
@@ -21,7 +21,7 @@
     - name: Manage group objects
       check_point.mgmt.cp_mgmt_group:
         name: "{{ item.name }}"
-        members: "{{ item.members | default(omit) }}"
+        members: "{{ item.members }}"
         state: "{{ item.state }}"
       loop: "{{ objects.groups }}"
       notify: Publish objects
